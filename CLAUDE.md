@@ -242,8 +242,8 @@ osm-tilegen/
 
 ## 11. Otwarte kwestie
 
-- [ ] Wynik spike'u M0.5: sposób dostarczenia MapLibre Native (npm / mlnative
-      / własna kompilacja) i tryb headless (xvfb vs EGL).
+- [x] Wynik spike'u M0.5 (amd64): npm `@maplibre/maplibre-gl-native` 6.4.1 + biblioteki z
+      Ubuntu 24.04 w `renderer/lib`, headless przez `xvfb-run` (GLX). arm64/RPi do sprawdzenia.
 - [ ] Zakres poligonów mórz w pakiecie (świat / Europa / osobny pakiet).
 - [ ] Zachowanie zaznaczenia przy przejściu na grubszą siatkę (całe vs
       częściowe pokrycie).
@@ -364,14 +364,40 @@ osm-tilegen/
 - Testy: `tests/test_mbtiles.py` (XYZ i TMS, `bounds`, pomijanie `.part`, anulowanie) i przebieg w
   `test_render_job_and_zip`.
 
+**Renderer MapLibre Native (M0.5, amd64)** (`backend/app/render/maplibre_native.py`, `renderer/`):
+
+- `renderer/helper.js`: długo żyjący proces node z `@maplibre/maplibre-gl-native` (wersja przypięta w
+  `renderer/package.json`). Protokół ramek na stdin/stdout (`u32 len | JSON | u32 len | payload`).
+  Helper nie czyta dysku ani sieci: każde zapytanie o zasób (kafelek, glify, sprite) obsługuje Python.
+  Styl jest przepisywany przez `preview.build_style` na `http://osm-tilegen.invalid/...`.
+- Gotowa binarka jest budowana pod Ubuntu 24.04. Na Debianie 13 brakuje ICU 74, libjpeg8 i
+  **dokładnie libpng 1.6.43** (inna wersja = `abort`). `scripts/fetch-renderer.sh` (`make renderer`)
+  robi `npm ci` i wypakowuje te biblioteki z oficjalnych paczek Ubuntu (amd64: archive, arm64: ports) do
+  `renderer/lib`, który silnik dodaje do `LD_LIBRARY_PATH` tylko helperowi. `build-deb.sh` kopiuje
+  `renderer/` do `/usr/lib/osm-tilegen/renderer`. Zależności `.deb`: nodejs, libopengl0, libgl1,
+  libuv1t64, libcurl4t64, libwebp7, xvfb, **xauth** (bez niego `xvfb-run` nie działa).
+- Bez `$DISPLAY` helper startuje przez `xvfb-run -a`. Sprawdzone też w środowisku tylko do
+  odczytu z prywatnym `/tmp` (jak `ProtectSystem=strict` + `PrivateTmp` w usłudze).
+- **Tryb `static`, nie `tile`:** w trybie `tile` MapLibre ładuje tylko kafelek wektorowy pod środkiem
+  widoku, więc margines jest pusty, a etykiety ucinają się na krawędziach metatile'i.
+- Metatile `[render] metatile = 4` (kafelki) + margines `buffer = 256` (px logiczne). Przy mniejszym
+  marginesie sąsiednie metatile'e różnie rozstrzygają kolizje etykiet i etykiety są ucinane. Margines
+  jest przycinany przy biegunach (`metatile_view`), inaczej MapLibre przesuwa widok. z0 = render
+  świata na zoomie 0 (512 px) i zmniejszenie. Zoom MapLibre = z − 1, pixel ratio = tile_px/256.
+- Worker sortuje plan przez `metatile_order`. Silnik trzyma w pamięci 4 ostatnie metatile'e.
+- `/api/health` podaje `render_problem`, a UI pokazuje ostrzeżenie przy silniku `debug` albo
+  brakującym rendererze. Domyślny silnik to teraz `maplibre` (także w `config.dev.toml`).
+- Pomiar (WSL, Debian 13, amd64, llvmpipe): ok. 10 ms/kafelek 256 px, helper ok. 250 MB RAM.
+- Testy: `tests/test_render_maplibre.py` (geometria, resolver, a jeśli jest node i
+  `scripts/testdata/tatry.mbtiles`, to prawdziwy render 128/256/512 i zgodność metatile vs pojedynczy kafelek).
+- Profile `classic`/`tourist`/`custom`: `ele` zaokrąglane do pełnych metrów (float32 w MVT dawał
+  „1205.699951171875 m”).
+
 **Następne kroki:**
 
-1. **M0.5:** `scripts/spike-render.sh` na PC i RPi, potem implementacja
-   `render/maplibre_native.py` (metatile, pixel ratio = tile_px/256).
-2. Style z etykietami: OSM Bright, Positron, Dark Matter, Liberty, razem z
-   fontami (glify PBF w `styles/fonts/`) i sprite'ami. Sprawdzić licencje.
-3. Poligony mórz dla tilemakera (konfiguracja `config-openmaptiles.json` +
+1. **M0.5 na RPi (arm64):** `make renderer` + `pytest tests/test_render_maplibre.py`, pomiar czasu/RAM.
+   Sprawdzić, czy binarka arm64 też wymaga libpng 1.6.43.
+2. Poligony mórz dla tilemakera (konfiguracja `config-openmaptiles.json` +
    shapefile).
-4. Wielowątkowy render (`render.threads`), przy czym instancja silnika
-   przypada na wątek.
-5. Zapisywanie i wczytywanie nazwanych zaznaczeń w UI (API już jest).
+3. Wielowątkowy render (`render.threads`): jeden helper na wątek/proces.
+4. Zapisywanie i wczytywanie nazwanych zaznaczeń w UI (API już jest).

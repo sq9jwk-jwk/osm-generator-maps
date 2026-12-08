@@ -50,6 +50,28 @@ def encode(img: Image.Image, fmt: str, quality: int) -> bytes:
     return buf.getvalue()
 
 
+def metatile_of(z: int, x: int, y: int, size: int) -> tuple[int, int, int]:
+    """Top-left tile and edge length (in tiles) of the metatile holding ``z/x/y``."""
+    n = min(size, 2**z)
+    return (x // n) * n, (y // n) * n, n
+
+
+def metatile_order(plan: list[tuple[int, int, int]], size: int) -> list[tuple[int, int, int]]:
+    """Sort tiles so that all tiles of one metatile are rendered one after another."""
+    return sorted(plan, key=lambda t: (t[0], *metatile_of(t[0], t[1], t[2], size)[:2], t[1], t[2]))
+
+
+def render_problem(name: str) -> str | None:
+    """Why the configured engine cannot render, or None when it can."""
+    if name == "debug":
+        return None
+    if name == "maplibre":
+        from .maplibre_native import problem
+
+        return problem()
+    return f"unknown render engine: {name}"
+
+
 def get_engine(name: str) -> RenderEngine:
     if name == "debug":
         from .debug import DebugEngine

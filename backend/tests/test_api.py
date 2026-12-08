@@ -56,6 +56,7 @@ def test_health():
         r = c.get("/api/health")
     assert r.status_code == 200
     assert r.json()["render_engine"] == "debug"
+    assert r.json()["render_problem"] is None
 
 
 def test_chunked_upload_flow():

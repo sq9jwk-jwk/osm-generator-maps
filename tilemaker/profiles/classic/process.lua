@@ -81,7 +81,7 @@ function node_function()
     Layer("mountain_peak", false)
     Attribute("name", name)
     local ele = tonumber(Find("ele"))
-    if ele then AttributeNumeric("ele", ele) end
+    if ele then AttributeNumeric("ele", math.floor(ele + 0.5)) end  -- whole metres (MVT floats show 1205.699951171875)
     MinZoom(10)
     return
   end

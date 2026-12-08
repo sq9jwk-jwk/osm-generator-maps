@@ -16,7 +16,7 @@ from ..importer.profiles import get_profile
 from ..importer.tilemaker import extract_region, run_tilemaker
 from ..osm import search as search_mod
 from ..osm.analyze import coverage_from_mbtiles, read_bbox
-from ..render.base import FORMATS, RenderRequest, encode, get_engine
+from ..render.base import FORMATS, RenderRequest, encode, get_engine, metatile_order
 from ..tiles import mbtiles as mbtiles_mod
 from ..tiles import xyz
 from . import queue
@@ -254,6 +254,8 @@ def handle_render(job: dict[str, Any]) -> None:
         quality=int(p.get("quality", 85)),
     )
     engine = get_engine(settings.render_engine)
+    # Engines that render metatiles want all tiles of one metatile in a row.
+    plan = metatile_order(plan, getattr(engine, "metatile", 1))
     engine.open(req)
     total, done, last = len(plan), 0, 0.0
     try:

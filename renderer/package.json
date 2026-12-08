@@ -1,0 +1,11 @@
+{
+  "name": "osm-tilegen-renderer",
+  "private": true,
+  "version": "0.1.0",
+  "description": "MapLibre Native render helper for osm-tilegen (see backend/app/render/maplibre_native.py)",
+  "license": "BSD-2-Clause",
+  "main": "helper.js",
+  "dependencies": {
+    "@maplibre/maplibre-gl-native": "6.4.1"
+  }
+}

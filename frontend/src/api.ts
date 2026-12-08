@@ -106,7 +106,15 @@ async function req<T>(method: string, url: string, body?: unknown): Promise<T> {
   return res.json() as Promise<T>;
 }
 
+export interface Health {
+  version: string;
+  render_engine: string;
+  /** Error message when the selected render engine cannot run, null when it can. */
+  render_problem: string | null;
+}
+
 export const api = {
+  health: () => req<Health>("GET", "/api/health"),
   maps: () => req<MapInfo[]>("GET", "/api/maps"),
   deleteMap: (id: string, opts: { outputs?: boolean } = {}) =>
     req<DeleteResult>("DELETE", `/api/maps/${id}?outputs=${!!opts.outputs}`),

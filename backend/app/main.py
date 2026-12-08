@@ -14,6 +14,7 @@ from .api import exports as exports_api
 from .api import jobs, maps, outputs, preview
 from .core.config import get_settings
 from .importer import exports
+from .render.base import render_problem
 
 
 @asynccontextmanager
@@ -39,6 +40,7 @@ def health() -> dict:
     return {
         "version": __version__,
         "render_engine": s.render_engine,
+        "render_problem": render_problem(s.render_engine),
         "tools": {
             "osmium": shutil.which(s.osmium_bin) is not None,
             "tilemaker": shutil.which(s.tilemaker_bin) is not None,

@@ -25,6 +25,11 @@ coverage_zoom = 10
 max_cpu_percent = 80
 
 [render]
-# "debug" draws z/x/y test tiles; "maplibre" = real rendering (after spike M0.5)
-engine  = "debug"
+# "maplibre" = real rendering (MapLibre Native, headless via xvfb-run);
+# "debug" draws z/x/y test tiles without map data (for testing the pipeline only)
+engine  = "maplibre"
+# Metatile edge in output tiles and its margin in logical px (256 = one tile). The margin
+# lets neighbouring metatiles place labels at their common edge the same way.
+metatile = 4
+buffer   = 256
 threads = 0   # 0 = derived from [limits] max_cpu_percent

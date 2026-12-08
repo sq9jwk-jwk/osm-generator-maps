@@ -27,7 +27,11 @@ class Settings:
     port: int = 8080
     render_threads: int = 0  # 0 = derived from max_cpu_percent
     max_cpu_percent: int = 80  # share of CPU cores heavy jobs may use (1-100)
-    render_engine: str = "debug"  # "debug" | "maplibre"
+    render_engine: str = "maplibre"  # "maplibre" | "debug" (test tiles)
+    renderer_dir: Path = Path("/usr/lib/osm-tilegen/renderer")  # helper.js, node_modules, lib/
+    node_bin: str = "node"
+    render_metatile: int = 4  # metatile edge in output tiles (labels not cut at tile edges)
+    render_buffer: int = 256  # extra margin around a metatile, logical px
     tilemaker_bin: str = "tilemaker"
     osmium_bin: str = "osmium"
     tilemaker_config: Path | None = None
@@ -77,6 +81,12 @@ def _opt_path(value: str | None) -> Path | None:
     return Path(value) if value else None
 
 
+def _default_renderer_dir() -> Path:
+    """MapLibre Native helper: repo checkout or installed package."""
+    repo = REPO_ROOT / "renderer"
+    return repo if (repo / "helper.js").exists() else Path("/usr/lib/osm-tilegen/renderer")
+
+
 def _bundled_profiles_dir() -> Path | None:
     """Our bundled tilemaker profiles (repo checkout or installed package)."""
     for base in (REPO_ROOT / "tilemaker", Path("/usr/share/osm-tilegen/tilemaker")):
@@ -107,7 +117,11 @@ def get_settings() -> Settings:
         port=int(server.get("port", 8080)),
         render_threads=int(render.get("threads", 0)),
         max_cpu_percent=int(raw.get("limits", {}).get("max_cpu_percent", 80)),
-        render_engine=render.get("engine", "debug"),
+        render_engine=render.get("engine", "maplibre"),
+        renderer_dir=Path(render.get("renderer_dir") or _default_renderer_dir()),
+        node_bin=render.get("node_bin", "node"),
+        render_metatile=int(render.get("metatile", 4)),
+        render_buffer=int(render.get("buffer", 256)),
         tilemaker_bin=importer.get("tilemaker_bin", "tilemaker"),
         osmium_bin=importer.get("osmium_bin", "osmium"),
         tilemaker_config=_opt_path(importer.get("tilemaker_config")),

@@ -5,8 +5,8 @@ Maintainer: osm-tilegen <root@localhost>
 Section: utils
 Priority: optional
 Depends: python3 (>= 3.11), python3-fastapi, python3-uvicorn, python3-pil,
- osmium-tool, tilemaker, adduser
-Recommends: xvfb
+ osmium-tool, tilemaker, adduser,
+ nodejs, libopengl0, libgl1, libuv1t64, libcurl4t64, libwebp7, xvfb, xauth
 Description: Offline OSM raster tile generator with a web UI
  Upload .osm.pbf files, preview them in several map styles, select an area
  on the XYZ tile grid and render PNG/JPG tiles (z/x/y) for offline maps on

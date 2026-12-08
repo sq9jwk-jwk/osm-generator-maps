@@ -6,4 +6,4 @@ port = 8080
 store_on_disk = false
 
 [render]
-engine = "debug"
+engine = "maplibre"  # needs scripts/fetch-renderer.sh once; "debug" = test tiles

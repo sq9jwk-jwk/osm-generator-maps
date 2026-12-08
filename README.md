@@ -122,8 +122,9 @@ sudo rm -rf /var/lib/osm-tilegen     # ręcznie: mapy i wygenerowane kafelki (ni
 ## Development (Debian 13)
 
 ```bash
-make deps-system            # sudo apt: python3-fastapi, uvicorn, pillow, osmium-tool, tilemaker, nodejs, npm
+make deps-system            # sudo apt: python3-fastapi, uvicorn, pillow, osmium-tool, tilemaker, nodejs, npm, xvfb...
 make venv                   # .venv z dostępem do pakietów systemowych + narzędzia dev
+make renderer               # MapLibre Native do renderu kafelków (raz, wymaga internetu)
 make frontend               # zbudowanie UI
 ./scripts/get-test-pbf.sh   # mały plik testowy (Monako)
 ```
@@ -195,9 +196,10 @@ Testy: `make test`.
 
 ## Stan i ograniczenia
 
-- Kafelki rysuje na razie silnik `debug` (ramka + napis z/x/y). **Prawdziwy
-  renderer (MapLibre Native, spike M0.5) jest największym brakującym elementem.**
-  Podgląd w przeglądarce i wyszukiwarka działają już na prawdziwych danych.
+- Kafelki rysuje MapLibre Native (headless przez `xvfb-run`), z tych samych stylów co
+  podgląd. Sprawdzone na Debianie 13 amd64. **Raspberry Pi (arm64) jeszcze nie testowane.**
+  Silnik `debug` (kolorowe kwadraty z napisem z/x/y, bez mapy) służy tylko do testów;
+  UI ostrzega, gdy jest włączony albo gdy renderer nie jest zainstalowany.
 - Brak poligonów mórz (morze renderuje się jak ląd) i warstnic (wymagają DEM).
 - Profile `tourist`, `custom` i rozszerzone `classic` nie były testowane na wielkich
   plikach na Raspberry Pi.

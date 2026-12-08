@@ -12,3 +12,5 @@ build/
 scripts/testdata/
 *.osm.pbf
 *.mbtiles
+renderer/node_modules/
+renderer/lib/

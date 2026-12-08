@@ -862,7 +862,22 @@ async function refreshOutputs() {
 
 // ------------------------------------------------------------------ init
 
+/** Tell the user when generated tiles will not be real maps. */
+async function checkEngine() {
+  const h = await api.health().catch(() => null);
+  const el = document.getElementById("engine-warning")!;
+  if (!h) return;
+  if (h.render_engine === "debug") {
+    el.textContent = "Silnik renderu „debug”: kafelki będą kolorowymi kwadratami z numerem z/x/y, bez mapy. "
+      + "Ustaw [render] engine = \"maplibre\" w config.toml.";
+  } else if (h.render_problem) {
+    el.textContent = `Renderer niedostępny: ${h.render_problem}`;
+  } else return;
+  el.hidden = false;
+}
+
 async function init() {
+  void checkEngine();
   await loadStyles();
   profiles = await api.profiles().catch(() => []);
   await refreshMaps();
