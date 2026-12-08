@@ -101,7 +101,7 @@ def test_preview_tile_and_style():
         assert c.get(f"/api/exports/{exp_id}/coverage").json()["zoom"] == 10
 
 
-def test_render_job_and_zip():
+def test_render_job_and_zip(tmp_path):
     with TestClient(app) as c:
         exp_id = _fake_ready_map()
         bad = c.post("/api/jobs/render", json={
@@ -139,3 +139,32 @@ def test_render_job_and_zip():
         assert f"12/2287/{tms_y}.jpg" in names
         assert "metadata.json" in names
         assert sum(n.endswith(".jpg") for n in names) == 5
+
+        # MBTiles: not there yet -> queue packing -> download one file
+        assert c.get(f"/api/outputs/{job_id}/mbtiles").status_code == 404
+        mb = c.post(f"/api/outputs/{job_id}/mbtiles")
+        assert mb.status_code == 200, mb.text
+        mb_job = queue.claim_next()
+        assert mb_job is not None and mb_job["id"] == mb.json()["job_id"]
+        handlers.run_job(mb_job)
+        assert c.get(f"/api/jobs/{mb_job['id']}").json()["status"] == "done"
+        d = c.get(f"/api/outputs/{job_id}/mbtiles")
+        assert d.status_code == 200
+        f = tmp_path / "t.mbtiles"
+        f.write_bytes(d.content)
+        con = sqlite3.connect(f)
+        try:
+            assert con.execute("SELECT COUNT(*) FROM tiles").fetchone()[0] == 5
+            meta = dict(con.execute("SELECT name, value FROM metadata"))
+            # output is TMS on disk -> tile_row equals the on-disk y
+            assert con.execute(
+                "SELECT 1 FROM tiles WHERE zoom_level = 12 AND tile_column = 2287 AND tile_row = ?", (tms_y,)
+            ).fetchone()
+        finally:
+            con.close()
+        assert meta["format"] == "jpg" and meta["tile_size"] == "128"
+        meta_out = next(o for o in c.get("/api/outputs").json() if o["job_id"] == job_id)
+        assert meta_out["mbtiles_bytes"] == len(d.content)
+        # ZIP stays tiles-only
+        names = zipfile.ZipFile(io.BytesIO(c.get(f"/api/outputs/{job_id}/zip").content)).namelist()
+        assert not any(n.endswith(".mbtiles") for n in names)

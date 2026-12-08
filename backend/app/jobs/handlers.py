@@ -17,6 +17,7 @@ from ..importer.tilemaker import extract_region, run_tilemaker
 from ..osm import search as search_mod
 from ..osm.analyze import coverage_from_mbtiles, read_bbox
 from ..render.base import FORMATS, RenderRequest, encode, get_engine
+from ..tiles import mbtiles as mbtiles_mod
 from ..tiles import xyz
 from . import queue
 
@@ -291,8 +292,31 @@ def handle_render(job: dict[str, Any]) -> None:
     (root / "metadata.json").write_text(json.dumps(meta, indent=2), encoding="utf-8")
 
 
+def handle_mbtiles(job: dict[str, Any]) -> None:
+    """Pack a finished render output into one MBTiles file (e.g. for aprs-station)."""
+    root = get_settings().output_dir / job["params"]["output_id"]
+    meta_file = root / "metadata.json"
+    if not meta_file.exists():
+        raise RuntimeError("Wynik nie istnieje albo render się nie zakończył")
+    meta = json.loads(meta_file.read_text(encoding="utf-8"))
+
+    last = 0.0
+
+    def progress(done: int, total: int) -> None:
+        nonlocal last
+        if time.monotonic() - last > 1.0 or done == total:
+            last = time.monotonic()
+            queue.update(job["id"], progress=done / total, message=f"MBTiles: {done} / {total} kafelków")
+
+    n = mbtiles_mod.pack(
+        root, mbtiles_mod.output_file(root), meta, progress, lambda: queue.is_cancel_requested(job["id"])
+    )
+    queue.update(job["id"], message=f"MBTiles: {n} kafelków")
+
+
 HANDLERS = {
     "import": handle_import, "render": handle_render, "sample": handle_sample, "geocode": handle_geocode,
+    "mbtiles": handle_mbtiles,
 }
 
 

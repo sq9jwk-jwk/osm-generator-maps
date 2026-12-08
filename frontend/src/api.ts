@@ -36,7 +36,7 @@ export interface DeleteResult { ok: boolean; freed_bytes: number; removed_output
 
 export interface Job {
   id: string;
-  kind: "import" | "render" | "sample" | "geocode";
+  kind: "import" | "render" | "sample" | "geocode" | "mbtiles";
   map_id: string | null;
   export_id: string | null;
   status: "queued" | "running" | "done" | "failed" | "cancelled";
@@ -56,6 +56,8 @@ export interface OutputInfo {
   scheme: string;
   tiles: number;
   size_bytes: number;
+  /** Size of the packed MBTiles file, null = not created yet. */
+  mbtiles_bytes: number | null;
   created_at: string;
 }
 
@@ -136,6 +138,7 @@ export const api = {
   cancelJob: (id: string) => req("POST", `/api/jobs/${id}/cancel`),
   outputs: () => req<OutputInfo[]>("GET", "/api/outputs"),
   deleteOutput: (id: string) => req("DELETE", `/api/outputs/${id}`),
+  createMbtiles: (id: string) => req<{ job_id: string }>("POST", `/api/outputs/${id}/mbtiles`),
   render: (body: unknown) => req<{ job_id: string; tiles: number }>("POST", "/api/jobs/render", body),
 };
 

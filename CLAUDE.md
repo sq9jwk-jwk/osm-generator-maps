@@ -351,6 +351,19 @@ osm-tilegen/
 - Znane: przy bardzo wąskim oknie (mapa o zerowej szerokości, np. 420 px) `fitBounds` w `selectExport` rzuca
   `Invalid LngLat (NaN)`. To błąd istniejący wcześniej, niezwiązany z wyszukiwaniem.
 
+**Eksport raster MBTiles** (z M6, dla aplikacji aprs-station i innych przeglądarek map):
+
+- `backend/app/tiles/mbtiles.py`: `pack()` czyta gotowy wynik `output/<job>/z/x/y.ext` i zapisuje
+  `output/<job>/<job>.mbtiles` (przez `.part`). `tile_row` zawsze TMS, numeracja plików z `metadata.json`
+  (`scheme`). Metadane: `format` (png8 → png), `minzoom`/`maxzoom`, `bounds` i `center` z kafelków
+  najwyższego zoomu, atrybucja oraz niestandardowe `tile_size` (128/256/512).
+- Zadanie `mbtiles` w kolejce (`handle_mbtiles`, postęp, anulowanie). API: `POST /api/outputs/{id}/mbtiles`
+  (409 przed końcem renderu, ponowne wywołanie buduje plik od nowa), `GET /api/outputs/{id}/mbtiles`
+  (404, gdy brak). `GET /api/outputs` podaje `mbtiles_bytes` (null = brak pliku). ZIP pomija `.mbtiles`.
+- UI: przy wyniku przycisk „→ MBTiles”, po spakowaniu link „MBTiles”.
+- Testy: `tests/test_mbtiles.py` (XYZ i TMS, `bounds`, pomijanie `.part`, anulowanie) i przebieg w
+  `test_render_job_and_zip`.
+
 **Następne kroki:**
 
 1. **M0.5:** `scripts/spike-render.sh` na PC i RPi, potem implementacja

@@ -11,9 +11,11 @@ from pathlib import Path
 from typing import Any
 
 from fastapi import APIRouter, HTTPException
-from fastapi.responses import StreamingResponse
+from fastapi.responses import FileResponse, StreamingResponse
 
 from ..core.config import get_settings
+from ..jobs import queue
+from ..tiles.mbtiles import output_file as mbtiles_file
 
 router = APIRouter(prefix="/api/outputs", tags=["outputs"])
 
@@ -38,6 +40,8 @@ def list_outputs() -> list[dict[str, Any]]:
         if meta_file.exists():
             meta = json.loads(meta_file.read_text(encoding="utf-8"))
             meta["size_bytes"] = sum(f.stat().st_size for f in d.rglob("*") if f.is_file())
+            mb = mbtiles_file(d)
+            meta["mbtiles_bytes"] = mb.stat().st_size if mb.exists() else None
             out.append(meta)
     return sorted(out, key=lambda m: m.get("created_at", ""), reverse=True)
 
@@ -61,7 +65,8 @@ def zip_stream(root: Path) -> Iterator[bytes]:
     # Tiles are already compressed images, so STORED is fast and just as small.
     with zipfile.ZipFile(sink, "w", zipfile.ZIP_STORED) as zf:  # type: ignore[arg-type]
         for path in sorted(root.rglob("*")):
-            if path.is_file() and not path.name.endswith(".part"):
+            # The MBTiles file duplicates the tiles: download it separately
+            if path.is_file() and not path.name.endswith((".part", ".mbtiles")):
                 zf.write(path, path.relative_to(root).as_posix())
                 if sink.buf:
                     yield bytes(sink.buf)
@@ -78,6 +83,27 @@ def download_zip(job_id: str) -> StreamingResponse:
         media_type="application/zip",
         headers={"Content-Disposition": f'attachment; filename="tiles-{job_id}.zip"'},
     )
+
+
+@router.post("/{job_id}/mbtiles")
+def create_mbtiles(job_id: str) -> dict[str, str]:
+    """Queue packing the output into one MBTiles file (rebuilds an existing one)."""
+    d = _dir(job_id)
+    if not (d / "metadata.json").exists():
+        raise HTTPException(409, "Render jeszcze się nie zakończył")
+    meta = json.loads((d / "metadata.json").read_text(encoding="utf-8"))
+    new_id = queue.enqueue(
+        "mbtiles", {"output_id": job_id}, map_id=meta.get("map_id"), export_id=meta.get("export_id")
+    )
+    return {"job_id": new_id}
+
+
+@router.get("/{job_id}/mbtiles")
+def download_mbtiles(job_id: str) -> FileResponse:
+    f = mbtiles_file(_dir(job_id))
+    if not f.exists():
+        raise HTTPException(404, "Plik MBTiles nie został jeszcze utworzony")
+    return FileResponse(f, media_type="application/vnd.sqlite3", filename=f"tiles-{job_id}.mbtiles")
 
 
 @router.delete("/{job_id}")

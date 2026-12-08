@@ -197,6 +197,8 @@ function updateSearch() {
 }
 
 let lastJobs: Job[] = [];
+/** MBTiles jobs whose completion has already refreshed the outputs list. */
+const mbtilesSeen = new Set<string>();
 
 async function selectExport(id: string | null) {
   current = exportsOf().find((e) => e.id === id) ?? null;
@@ -790,7 +792,9 @@ async function refreshJobs() {
   ul.innerHTML = "";
   for (const j of jobs.slice(0, 15)) {
     const li = document.createElement("li");
-    const label = { import: "Import", render: "Render", sample: "Próbka", geocode: "Indeks adresów" }[j.kind];
+    const label = {
+      import: "Import", render: "Render", sample: "Próbka", geocode: "Indeks adresów", mbtiles: "MBTiles",
+    }[j.kind];
     const exp = exportsOf().find((e) => e.id === j.export_id);
     const mapName = exp ? exportLabel(exp) : maps.find((m) => m.id === j.map_id)?.name ?? "";
     li.innerHTML = `<span>${label} <span class="muted">${mapName}</span><br>
@@ -815,6 +819,12 @@ async function refreshJobs() {
   $<HTMLButtonElement>("clear-jobs").hidden = !jobs.some(
     (j) => j.status !== "running" && j.status !== "queued");
   if (jobs.some((j) => j.kind === "import" || j.kind === "geocode")) refreshMaps();
+  // A finished MBTiles job adds a download link to its output
+  const packed = jobs.filter((j) => j.kind === "mbtiles" && j.status === "done" && !mbtilesSeen.has(j.id));
+  if (packed.length) {
+    packed.forEach((j) => mbtilesSeen.add(j.id));
+    refreshOutputs();
+  }
 }
 
 $("clear-jobs").addEventListener("click", async () => {
@@ -832,8 +842,18 @@ async function refreshOutputs() {
     li.innerHTML = `<span>${mapName} · z${o.min_zoom}${o.min_zoom !== o.max_zoom ? `–${o.max_zoom}` : ""}
       · ${o.tile_size}px ${o.format.toUpperCase()} ${o.scheme.toUpperCase()}<br>
       <span class="muted">${o.tiles} kafelków · ${formatBytes(o.size_bytes)} · ${o.created_at}</span></span>
-      <a href="/api/outputs/${o.job_id}/zip">ZIP</a><button title="Usuń">✕</button>`;
-    li.querySelector("button")!.onclick = async () => {
+      <a href="/api/outputs/${o.job_id}/zip">ZIP</a>
+      ${o.mbtiles_bytes !== null
+        ? `<a href="/api/outputs/${o.job_id}/mbtiles" title="Jeden plik dla aprs-station i innych przeglądarek map (${formatBytes(o.mbtiles_bytes)})">MBTiles</a>`
+        : `<button class="mbtiles" title="Spakuj kafelki do jednego pliku MBTiles">→ MBTiles</button>`}
+      <button class="delete" title="Usuń">✕</button>`;
+    li.querySelector<HTMLButtonElement>("button.mbtiles")?.addEventListener("click", async (ev) => {
+      const b = ev.currentTarget as HTMLButtonElement;
+      b.disabled = true;
+      try { await api.createMbtiles(o.job_id); await refreshJobs(); }
+      catch (e) { toast(String(e)); b.disabled = false; }
+    });
+    li.querySelector<HTMLButtonElement>("button.delete")!.onclick = async () => {
       if (confirm("Usunąć wynik z dysku?")) { await api.deleteOutput(o.job_id); refreshOutputs(); }
     };
     ul.appendChild(li);
