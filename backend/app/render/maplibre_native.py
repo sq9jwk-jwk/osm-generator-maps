@@ -42,6 +42,8 @@ from .base import RenderRequest, metatile_of
 BASE_URL = "http://osm-tilegen.invalid"  # .invalid never resolves: nothing leaves the machine
 TILES_PATH = "/tiles/{z}/{x}/{y}.pbf"
 LOGICAL_TILE = 256  # one output tile = 256 logical px at MapLibre zoom z - 1
+# Ubuntu 24.04 libraries the prebuilt binary needs and Debian 13 lacks (scripts/fetch-renderer.sh).
+REQUIRED_LIBS = ("libicuuc.so.74", "libicui18n.so.74", "libicudata.so.74", "libjpeg.so.8", "libpng16.so.16")
 
 
 @dataclass(frozen=True)
@@ -156,6 +158,11 @@ def find_renderer_dir() -> Path:
         raise RendererError(
             f"MapLibre Native renderer not found in {d} (run scripts/fetch-renderer.sh)"
         )
+    missing = [so for so in REQUIRED_LIBS if not (d / "lib" / so).is_file()]
+    if missing:
+        raise RendererError(
+            f"{d / 'lib'} lacks {', '.join(missing)} (run scripts/fetch-renderer.sh again, it must end with OK)"
+        )
     if shutil.which(settings.node_bin) is None:
         raise RendererError(f"{settings.node_bin} not found (apt install nodejs)")
     return d
@@ -174,7 +181,7 @@ def helper_command(renderer_dir: Path) -> tuple[list[str], dict[str, str]]:
     settings = get_settings()
     env = dict(os.environ)
     lib = renderer_dir / "lib"
-    if lib.is_dir():
+    if lib.is_dir():  # always there after find_renderer_dir()
         env["LD_LIBRARY_PATH"] = os.pathsep.join(filter(None, [str(lib), env.get("LD_LIBRARY_PATH")]))
     cmd = [settings.node_bin, str(renderer_dir / "helper.js")]
     if not env.get("DISPLAY"):

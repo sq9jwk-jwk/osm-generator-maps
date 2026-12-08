@@ -76,16 +76,17 @@ make deb
 sudo apt install -y --reinstall ./build/osm-tilegen_*_$(dpkg --print-architecture).deb
 ```
 
-`--reinstall` działa także wtedy, gdy numer wersji się nie zmienił. Komunikat
+Wersja pakietu powstaje automatycznie z wersji bazowej i gita:
+`<__version__>+git<liczba commitów>.g<hash>`, np. `0.1.3+git23.g1a2b3c4`
+(z sufiksem `.dirty`, gdy są niezacommitowane zmiany). Każdy `git pull` daje więc
+wyższą wersję i `apt` widzi aktualizację. `--reinstall` przydaje się tylko przy
+ponownej budowie tego samego commitu. Zainstalowaną wersję pokazują
+`dpkg -l osm-tilegen` i `/api/health`. Komunikat
 `Download is performed unsandboxed as root ... _apt` jest nieszkodliwy
 (plik leży w katalogu roota).
 
-Podniesienie wersji przed budową (żeby `apt` na pewno zainstalował nowy pakiet):
-
-```bash
-grep __version__ backend/app/__init__.py                       # aktualna wersja
-sed -i 's/^__version__ = ".*"/__version__ = "0.1.3"/' backend/app/__init__.py
-```
+Wersję bazową (`__version__` w `backend/app/__init__.py`) podnosimy w repozytorium
+przy wydaniu, a nie ręcznie na serwerze (lokalna zmiana blokuje `git pull` i daje `.dirty`).
 
 Szybka aktualizacja samych stylów lub profili importu (bez budowania `.deb`),
 np. po `git pull` zmieniającym tylko `styles/` albo `tilemaker/`:

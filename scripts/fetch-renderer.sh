@@ -26,32 +26,41 @@ pool/main/i/icu/libicu74_74.2-1ubuntu3_${ARCH}.deb
 pool/main/libj/libjpeg-turbo/libjpeg-turbo8_2.1.5-2ubuntu2_${ARCH}.deb
 pool/main/libp/libpng1.6/libpng16-16t64_1.6.43-5build1_${ARCH}.deb
 "
+# Must match REQUIRED_LIBS in backend/app/render/maplibre_native.py and the check in build-deb.sh.
+LIBS="libicuuc.so.74 libicui18n.so.74 libicudata.so.74 libjpeg.so.8 libpng16.so.16"
 
 echo "== npm install ($ARCH, node $(node -v))"
 cd "$R"
 if [ -f package-lock.json ]; then npm ci --omit=dev --no-audit --no-fund; else npm install --omit=dev --no-audit --no-fund; fi
 
 echo "== Ubuntu 24.04 libraries -> renderer/lib"
+# Built in a temporary folder and moved into place only after the check, so a failed
+# download never leaves a half-empty renderer/lib behind (make deb would package it).
 TMP="$(mktemp -d)"
 trap 'rm -rf "$TMP"' EXIT
-rm -rf "$R/lib" && mkdir -p "$R/lib"
+mkdir -p "$TMP/lib"
 for d in $DEBS; do
   f="$TMP/$(basename "$d")"
-  curl -fsSL -o "$f" "$MIRROR/$d"
+  echo "   $MIRROR/$d"
+  # python3 instead of curl: always installed (the backend needs it), curl often is not.
+  python3 -c 'import sys, urllib.request; urllib.request.urlretrieve(sys.argv[1], sys.argv[2])' "$MIRROR/$d" "$f"
   dpkg-deb -x "$f" "$TMP/x"   # extract only, no maintainer scripts
 done
-for so in libicuuc.so.74 libicui18n.so.74 libicudata.so.74 libjpeg.so.8 libpng16.so.16; do
-  cp -L "$TMP/x/usr/lib/$TRIPLET/$so" "$R/lib/$so"
+for so in $LIBS; do
+  cp -L "$TMP/x/usr/lib/$TRIPLET/$so" "$TMP/lib/$so"
 done
-cp "$TMP/x/usr/share/doc/libicu74/copyright" "$R/lib/LICENSE.icu"
-cp "$TMP/x/usr/share/doc/libjpeg-turbo8/copyright" "$R/lib/LICENSE.libjpeg-turbo"
-cp "$TMP/x/usr/share/doc/libpng16-16t64/copyright" "$R/lib/LICENSE.libpng"
+cp "$TMP/x/usr/share/doc/libicu74/copyright" "$TMP/lib/LICENSE.icu"
+cp "$TMP/x/usr/share/doc/libjpeg-turbo8/copyright" "$TMP/lib/LICENSE.libjpeg-turbo"
+cp "$TMP/x/usr/share/doc/libpng16-16t64/copyright" "$TMP/lib/LICENSE.libpng"
 
 echo "== check"
 NODE="$(find "$R/node_modules/@maplibre/maplibre-gl-native/lib" -name mbgl.node | head -1)"
-MISSING="$(LD_LIBRARY_PATH="$R/lib" ldd "$NODE" | grep 'not found' || true)"
+[ -n "$NODE" ] || { echo "mbgl.node not found: npm did not install the prebuilt binary"; exit 1; }
+MISSING="$(LD_LIBRARY_PATH="$TMP/lib" ldd "$NODE" | grep 'not found' || true)"
 if [ -n "$MISSING" ]; then
   echo "missing libraries (apt install them):"; echo "$MISSING"; exit 1
 fi
+rm -rf "$R/lib"
+mv "$TMP/lib" "$R/lib"
 du -sh "$R/node_modules" "$R/lib"
 echo "OK. Set [render] engine = \"maplibre\" in config.toml."
