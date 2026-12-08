@@ -22,6 +22,7 @@ from __future__ import annotations
 import gzip
 import json
 import os
+import re
 import shutil
 import sqlite3
 import struct
@@ -263,14 +264,16 @@ class MapLibreNativeEngine:
     def _glyphs(self, path: str) -> tuple[int, bytes]:
         # /styles/fonts/<font>[,<font>...]/<range>.pbf: first font we have wins.
         stack, rng = path.removeprefix("/styles/fonts/").rsplit("/", 1)
-        if "/" in rng or ".." in rng:
+        if not re.fullmatch(r"\d+-\d+\.pbf", rng):
             return 404, b""
         fonts = [f.strip() for f in stack.split(",")]
         for font in [*fonts, "Noto Sans Regular"]:
             f = self._fonts_dir / font / rng
             if "/" not in font and ".." not in font and f.is_file():
                 return 200, f.read_bytes()
-        return 404, b""
+        # A range we do not ship: "no content" leaves those characters out. A 404 would
+        # abort the whole render, and OSM names hold characters from any script.
+        return 204, b""
 
     def _sprite(self, path: str) -> tuple[int, bytes]:
         # /styles/<style>/sprite[@2x].{json,png}; only the style being rendered.

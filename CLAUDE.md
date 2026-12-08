@@ -313,6 +313,8 @@ osm-tilegen/
   „© OpenMapTiles © OpenStreetMap contributors”.
 - Fonty: `styles/fonts/` (Noto Sans Regular/Bold/Italic, glify PBF, OFL). Style
   trzecie mają fonty Metropolis/Roboto zamienione na Noto Sans.
+- Mamy tylko część zakresów glifów. Brakujący zakres silnik renderu zwraca jako 204 (znaki są pomijane);
+  404 przerywało cały render w MapLibre Native.
 - Style `classic` (domyślny) i `tourist` mają etykiety; `basic` jest bez etykiet.
 - Profil `tourist` (rozszerzony wg legend OpenTopoMap/OpenHikingMap): POI w warstwie `poi`
   (klasy hut, shelter, viewpoint, spring, water, saddle, camp, parking, info, castle, shrine,

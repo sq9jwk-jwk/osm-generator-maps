@@ -14,6 +14,10 @@ from app.render.maplibre_native import (
     BASE_URL,
     LOGICAL_TILE,
     MapLibreNativeEngine,
+    View,
+    _Helper,
+    find_renderer_dir,
+    helper_command,
     metatile_view,
 )
 from app.tiles import xyz
@@ -96,6 +100,7 @@ def test_resolve_serves_only_local_resources(tmp_path):
         assert e._resolve(f"{BASE_URL}/styles/fonts/Metropolis%20Medium/0-255.pbf") == (200, regular)
         assert e._resolve(f"{BASE_URL}/styles/fonts/..%2F..%2Fx/0-255.pbf")[0] in (200, 404)
         assert e._resolve(f"{BASE_URL}/styles/fonts/Noto%20Sans%20Bold/..%2F..%2Fx")[0] == 404
+        assert e._resolve(f"{BASE_URL}/styles/fonts/Noto%20Sans%20Bold/8448-8703.pbf") == (204, b"")
         # sprites of the rendered style only
         png = (styles / "bright" / "sprite@2x.png").read_bytes()
         assert e._resolve(f"{BASE_URL}/styles/bright/sprite@2x.png") == (200, png)
@@ -146,3 +151,29 @@ def test_real_render_sizes_and_alignment():
         finally:
             e.close()
     assert singles[0] == singles[1]
+
+
+@pytest.mark.skipif(not _renderer_ready(),
+                    reason="needs node + renderer/node_modules (scripts/fetch-renderer.sh)")
+def test_label_with_characters_we_have_no_glyphs_for(tmp_path):
+    """OSM names hold any character: a missing glyph range must not abort the render."""
+    point = {"type": "Point", "coordinates": [0, 0]}
+    style = {
+        "version": 8,
+        "glyphs": f"{BASE_URL}/styles/fonts/{{fontstack}}/{{range}}.pbf",
+        "sources": {"s": {"type": "geojson", "data": {"type": "Feature", "properties": {}, "geometry": point}}},
+        "layers": [{
+            "id": "label", "type": "symbol", "source": "s",
+            # U+2116 (range 8448-8703) and a CJK character, next to letters we do have
+            "layout": {"text-field": "Abc № 漢", "text-font": ["Noto Sans Regular"], "text-size": 32},
+        }],
+    }
+    e = MapLibreNativeEngine()
+    cmd, env = helper_command(find_renderer_dir())
+    e._helper = _Helper(cmd, env, e._resolve)
+    try:
+        e._helper.call({"cmd": "load", "style": style, "ratio": 1})
+        img = e._render(View(1, (0.0, 0.0), 256, 256, 0, 0))
+        assert img.getextrema()[3][1] > 0  # the rest of the label is drawn
+    finally:
+        e.close()
