@@ -393,11 +393,16 @@ osm-tilegen/
 - Profile `classic`/`tourist`/`custom`: `ele` zaokrąglane do pełnych metrów (float32 w MVT dawał
   „1205.699951171875 m”).
 
+**Wielowątkowy render** (`render/pool.py`): `worker_threads` wątków, każdy z własnym silnikiem (helper + Xvfb),
+pobiera całe metatile ze wspólnej kolejki. Limit: 8 silników i ok. 400 MB wolnego RAM na każdy. Silniki otwierane
+po kolei (równoległe `xvfb-run -a` może się ścigać o numer ekranu). Pomiar (WSL, 16 rdzeni, 2048 kafelków z16,
+classic, PNG 256): 1 → 10–13 ms/kafelek, 4–8 → ok. 3,7 ms, 12 → 4,4–4,8 ms. Osobne procesy zamiast wątków dały
+tylko ok. 3,0 ms przy 8. Testy: `tests/test_render_pool.py`. Niesprawdzone na RPi.
+
 **Następne kroki:**
 
 1. **M0.5 na RPi (arm64):** `make renderer` + `pytest tests/test_render_maplibre.py`, pomiar czasu/RAM.
    Sprawdzić, czy binarka arm64 też wymaga libpng 1.6.43.
 2. Poligony mórz dla tilemakera (konfiguracja `config-openmaptiles.json` +
    shapefile).
-3. Wielowątkowy render (`render.threads`): jeden helper na wątek/proces.
-4. Zapisywanie i wczytywanie nazwanych zaznaczeń w UI (API już jest).
+3. Zapisywanie i wczytywanie nazwanych zaznaczeń w UI (API już jest).

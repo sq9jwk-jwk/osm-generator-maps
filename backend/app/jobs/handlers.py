@@ -6,6 +6,7 @@ import json
 import logging
 import shutil
 import time
+from itertools import groupby
 from pathlib import Path
 from typing import Any
 
@@ -16,7 +17,16 @@ from ..importer.profiles import get_profile
 from ..importer.tilemaker import extract_region, run_tilemaker
 from ..osm import search as search_mod
 from ..osm.analyze import coverage_from_mbtiles, read_bbox
-from ..render.base import FORMATS, RenderRequest, encode, get_engine, metatile_order
+from ..render import pool
+from ..render.base import (
+    FORMATS,
+    RenderEngine,
+    RenderRequest,
+    encode,
+    get_engine,
+    metatile_of,
+    metatile_order,
+)
 from ..tiles import mbtiles as mbtiles_mod
 from ..tiles import xyz
 from . import queue
@@ -255,26 +265,36 @@ def handle_render(job: dict[str, Any]) -> None:
     )
     engine = get_engine(settings.render_engine)
     # Engines that render metatiles want all tiles of one metatile in a row.
-    plan = metatile_order(plan, getattr(engine, "metatile", 1))
-    engine.open(req)
-    total, done, last = len(plan), 0, 0.0
-    try:
-        for z, x, y in plan:
-            dest = output_path(root, z, x, y, scheme, fmt)
-            if not dest.exists():  # resume support
-                dest.parent.mkdir(parents=True, exist_ok=True)
-                data = encode(engine.render_image(z, x, y), fmt, req.quality)
-                tmp = dest.with_suffix(dest.suffix + ".part")
-                tmp.write_bytes(data)
-                tmp.replace(dest)
-            done += 1
-            if time.monotonic() - last > 1.0 or done == total:
-                last = time.monotonic()
-                queue.update(job["id"], progress=done / total, message=f"{done} / {total} kafelków")
-                if queue.is_cancel_requested(job["id"]):
-                    raise InterruptedError("cancelled")
-    finally:
-        engine.close()
+    size = getattr(engine, "metatile", 1)
+    plan = metatile_order(plan, size)
+    groups = [
+        list(g) for _, g in groupby(plan, key=lambda t: (t[0], *metatile_of(*t, size)[:2]))
+    ]
+    total, last = len(plan), 0.0
+    workers = pool.worker_count(settings.worker_threads, len(groups), pool.available_memory())
+    log.info("rendering %d tiles with %d engine(s)", total, workers)
+
+    def save(worker: RenderEngine, tile: tuple[int, int, int]) -> None:
+        dest = output_path(root, *tile, scheme, fmt)
+        if dest.exists():  # resume support
+            return
+        dest.parent.mkdir(parents=True, exist_ok=True)
+        data = encode(worker.render_image(*tile), fmt, req.quality)
+        tmp = dest.with_suffix(dest.suffix + ".part")
+        tmp.write_bytes(data)
+        tmp.replace(dest)
+
+    def report(done: int) -> None:
+        nonlocal last
+        if time.monotonic() - last > 1.0 or done == total:
+            last = time.monotonic()
+            queue.update(job["id"], progress=done / total, message=f"{done} / {total} kafelków")
+            if queue.is_cancel_requested(job["id"]):
+                raise InterruptedError("cancelled")
+
+    pool.render_groups(
+        lambda: get_engine(settings.render_engine), req, workers, groups, save, report
+    )
 
     meta = {
         "job_id": job["id"],

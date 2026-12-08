@@ -32,4 +32,6 @@ engine  = "maplibre"
 # lets neighbouring metatiles place labels at their common edge the same way.
 metatile = 4
 buffer   = 256
+# Parallel renderers (one MapLibre process each). Rendering uses at most 8 of them,
+# and fewer when free RAM is short (about 400 MB each).
 threads = 0   # 0 = derived from [limits] max_cpu_percent
