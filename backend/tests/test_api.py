@@ -133,8 +133,19 @@ def test_render_job_and_zip(tmp_path):
         assert meta["export_id"] == exp_id and meta["map_id"]
         assert c.get(f"/api/exports/{exp_id}").json()["outputs"] == 1
 
+        assert meta["bounds"] and len(meta["bounds"]) == 4  # area shown in the preview
+        tile = c.get(f"/api/outputs/{job_id}/tiles/12/2287/{(1 << 12) - 1 - 1346}")
+        assert tile.status_code == 200 and tile.headers["content-type"] == "image/jpeg"
+        assert c.get(f"/api/outputs/{job_id}/tiles/12/0/0").status_code == 204
+
+        assert c.patch(f"/api/outputs/{job_id}", json={"name": "  Żółkiewskiego / Tatry  "}).json() == {
+            "name": "Żółkiewskiego / Tatry"
+        }
+        assert next(o for o in c.get("/api/outputs").json() if o["job_id"] == job_id)["name"] == "Żółkiewskiego / Tatry"
+
         z = c.get(f"/api/outputs/{job_id}/zip")
         assert z.status_code == 200
+        assert 'filename="Zolkiewskiego_Tatry.zip"' in z.headers["content-disposition"]
         names = zipfile.ZipFile(io.BytesIO(z.content)).namelist()
         tms_y = (1 << 12) - 1 - 1346
         assert f"12/2287/{tms_y}.jpg" in names

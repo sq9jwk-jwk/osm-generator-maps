@@ -75,6 +75,7 @@
           <button id="sel-clear">Wyczyść</button>
         </div>
         <div id="stats" class="stats"></div>
+        <label>Nazwa wyniku (opcjonalnie) <input id="output-name" type="text" maxlength="120" placeholder="np. Tatry z14" /></label>
         <button id="generate" class="primary">Generuj kafelki</button>
       </section>
 
@@ -103,6 +104,13 @@
         <tbody></tbody>
       </table>
       <pre id="library-log" hidden></pre>
+    </dialog>
+    <dialog id="output-preview">
+      <form method="dialog" class="dlg-head">
+        <h2 id="output-preview-title">Podgląd wyniku</h2>
+        <button>Zamknij</button>
+      </form>
+      <div id="output-preview-map"></div>
     </dialog>
     <dialog id="import-dlg">
       <form method="dialog" class="dlg-head">

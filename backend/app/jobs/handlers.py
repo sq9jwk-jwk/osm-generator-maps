@@ -296,8 +296,12 @@ def handle_render(job: dict[str, Any]) -> None:
         lambda: get_engine(settings.render_engine), req, workers, groups, save, report
     )
 
+    coords = [(z, x, row) for z, x, row, _ in mbtiles_mod.output_tiles(root, scheme)]
+    bounds = mbtiles_mod._bounds(coords)  # noqa: SLF001
     meta = {
         "job_id": job["id"],
+        "name": " ".join(str(p.get("name") or "").split()) or None,
+        "bounds": [round(v, 6) for v in bounds] if bounds else None,
         "map_id": map_id,
         "export_id": export_id,
         "style": p["style"],

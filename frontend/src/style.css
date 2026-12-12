@@ -86,3 +86,7 @@ ul.contents li.sub { margin-left: 24px; color: #444; }
 .search-ctrl .s-kind { font-size: 11px; color: #666; }
 .search-ctrl .search-status { padding: 6px 10px; font-size: 12px; color: #666; border-top: 1px solid #ddd; }
 .search-ctrl #search-build { width: 100%; border: 0; border-top: 1px solid #ddd; background: #f4f7ff; }
+
+dialog#output-preview { width: min(900px, 94vw); border: 1px solid #bbb; border-radius: 6px; padding: 12px 16px; }
+#output-preview-map { height: min(560px, 70vh); background: #e8e8e8; }
+.list li .out-name { font-weight: 600; }

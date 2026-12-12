@@ -773,6 +773,7 @@ $("generate").addEventListener("click", async () => {
       format: $<HTMLSelectElement>("format").value,
       quality: num("quality"),
       scheme: $<HTMLSelectElement>("scheme").value,
+      name: $<HTMLInputElement>("output-name").value.trim(),
     });
     toast("Zadanie dodane do kolejki");
     refreshJobs();
@@ -831,6 +832,43 @@ $("clear-jobs").addEventListener("click", async () => {
   try { await api.clearJobs(); await refreshJobs(); } catch (e) { toast(String(e)); }
 });
 
+let previewMap: maplibregl.Map | null = null;
+
+/** Show the generated tiles of an output on a small offline map. */
+function previewOutput(o: OutputInfo, mapName: string) {
+  const dlg = $<HTMLDialogElement>("output-preview");
+  $("output-preview-title").textContent = o.name || mapName;
+  dlg.showModal();
+  previewMap?.remove();
+  previewMap = new maplibregl.Map({
+    container: "output-preview-map",
+    style: {
+      version: 8,
+      sources: {
+        out: {
+          type: "raster", tiles: [`${location.origin}/api/outputs/${o.job_id}/tiles/{z}/{x}/{y}`],
+          tileSize: 256, scheme: o.scheme === "tms" ? "tms" : "xyz",
+          minzoom: o.min_zoom, maxzoom: o.max_zoom,
+          attribution: "© OpenStreetMap contributors",
+        },
+      },
+      layers: [
+        { id: "bg", type: "background", paint: { "background-color": "#e8e8e8" } },
+        { id: "out", type: "raster", source: "out" },
+      ],
+    },
+    center: [19.4, 52.0], zoom: 5,
+  });
+  const m = previewMap;
+  if (o.bounds) m.fitBounds([[o.bounds[0], o.bounds[1]], [o.bounds[2], o.bounds[3]]], { padding: 20, animate: false });
+  m.addControl(new maplibregl.NavigationControl(), "top-right");
+}
+
+$<HTMLDialogElement>("output-preview").addEventListener("close", () => {
+  previewMap?.remove();
+  previewMap = null;
+});
+
 async function refreshOutputs() {
   const outs = await api.outputs();
   const ul = $("outputs");
@@ -839,14 +877,25 @@ async function refreshOutputs() {
     const li = document.createElement("li");
     const exp = exportsOf().find((e) => e.id === o.export_id);
     const mapName = exp ? exportLabel(exp) : maps.find((m) => m.id === o.map_id)?.name ?? o.map_id;
-    li.innerHTML = `<span>${mapName} · z${o.min_zoom}${o.min_zoom !== o.max_zoom ? `–${o.max_zoom}` : ""}
+    const title = o.name ? `<span class="out-name"></span> <span class="muted">(${mapName})</span>` : mapName;
+    li.innerHTML = `<span>${title} · z${o.min_zoom}${o.min_zoom !== o.max_zoom ? `–${o.max_zoom}` : ""}
       · ${o.tile_size}px ${o.format.toUpperCase()} ${o.scheme.toUpperCase()}<br>
       <span class="muted">${o.tiles} kafelków · ${formatBytes(o.size_bytes)} · ${o.created_at}</span></span>
+      <button class="preview" title="Pokaż obszar wyniku na mapie">Podgląd</button>
+      <button class="rename" title="Zmień nazwę (będzie w nazwie pobieranego pliku)">✎</button>
       <a href="/api/outputs/${o.job_id}/zip">ZIP</a>
       ${o.mbtiles_bytes !== null
         ? `<a href="/api/outputs/${o.job_id}/mbtiles" title="Jeden plik dla aprs-station i innych przeglądarek map (${formatBytes(o.mbtiles_bytes)})">MBTiles</a>`
         : `<button class="mbtiles" title="Spakuj kafelki do jednego pliku MBTiles">→ MBTiles</button>`}
       <button class="delete" title="Usuń">✕</button>`;
+    const nameEl = li.querySelector<HTMLElement>(".out-name");
+    if (nameEl) nameEl.textContent = o.name ?? "";
+    li.querySelector<HTMLButtonElement>("button.preview")!.onclick = () => previewOutput(o, mapName);
+    li.querySelector<HTMLButtonElement>("button.rename")!.onclick = async () => {
+      const n = prompt("Nazwa wyniku (trafi do nazwy pobieranego pliku):", o.name ?? "");
+      if (n === null) return;
+      try { await api.renameOutput(o.job_id, n); await refreshOutputs(); } catch (e) { toast(String(e)); }
+    };
     li.querySelector<HTMLButtonElement>("button.mbtiles")?.addEventListener("click", async (ev) => {
       const b = ev.currentTarget as HTMLButtonElement;
       b.disabled = true;

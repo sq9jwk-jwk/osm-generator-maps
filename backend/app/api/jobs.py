@@ -30,6 +30,7 @@ class RenderJobIn(BaseModel):
     format: Literal["png", "png8", "jpg"] = "png"
     quality: int = Field(default=85, ge=10, le=100)
     scheme: Literal["xyz", "tms"] = "xyz"
+    name: str = Field(default="", max_length=120)
 
     @model_validator(mode="after")
     def _check(self) -> RenderJobIn:

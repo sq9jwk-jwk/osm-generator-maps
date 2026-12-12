@@ -46,6 +46,10 @@ export interface Job {
 
 export interface OutputInfo {
   job_id: string;
+  /** User-given name, also the base of the download file names. */
+  name?: string | null;
+  /** [west, south, east, north] of the generated tiles. */
+  bounds?: [number, number, number, number] | null;
   map_id: string;
   export_id?: string | null;
   style: string;
@@ -145,6 +149,7 @@ export const api = {
   clearJobs: () => req<{ removed: number }>("DELETE", "/api/jobs"),
   cancelJob: (id: string) => req("POST", `/api/jobs/${id}/cancel`),
   outputs: () => req<OutputInfo[]>("GET", "/api/outputs"),
+  renameOutput: (id: string, name: string) => req<{ name: string }>("PATCH", `/api/outputs/${id}`, { name }),
   deleteOutput: (id: string) => req("DELETE", `/api/outputs/${id}`),
   createMbtiles: (id: string) => req<{ job_id: string }>("POST", `/api/outputs/${id}/mbtiles`),
   render: (body: unknown) => req<{ job_id: string; tiles: number }>("POST", "/api/jobs/render", body),
