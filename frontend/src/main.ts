@@ -881,13 +881,19 @@ async function refreshOutputs() {
     li.innerHTML = `<span>${title} · z${o.min_zoom}${o.min_zoom !== o.max_zoom ? `–${o.max_zoom}` : ""}
       · ${o.tile_size}px ${o.format.toUpperCase()} ${o.scheme.toUpperCase()}<br>
       <span class="muted">${o.tiles} kafelków · ${formatBytes(o.size_bytes)} · ${o.created_at}</span></span>
-      <button class="preview" title="Pokaż obszar wyniku na mapie">Podgląd</button>
-      <button class="rename" title="Zmień nazwę (będzie w nazwie pobieranego pliku)">✎</button>
-      <a href="/api/outputs/${o.job_id}/zip">ZIP</a>
-      ${o.mbtiles_bytes !== null
-        ? `<a href="/api/outputs/${o.job_id}/mbtiles" title="Jeden plik dla aprs-station i innych przeglądarek map (${formatBytes(o.mbtiles_bytes)})">MBTiles</a>`
-        : `<button class="mbtiles" title="Spakuj kafelki do jednego pliku MBTiles">→ MBTiles</button>`}
-      <button class="delete" title="Usuń">✕</button>`;
+      <div class="out-actions">
+        <div class="row">
+          <a href="/api/outputs/${o.job_id}/zip">ZIP</a>
+          ${o.mbtiles_bytes !== null
+            ? `<a href="/api/outputs/${o.job_id}/mbtiles" title="Jeden plik dla aprs-station i innych przeglądarek map (${formatBytes(o.mbtiles_bytes)})">MBTiles</a>`
+            : `<button class="mbtiles" title="Spakuj kafelki do jednego pliku MBTiles">→ MBTiles</button>`}
+        </div>
+        <div class="row">
+          <button class="preview" title="Pokaż obszar wyniku na mapie">Podgląd</button>
+          <button class="rename" title="Zmień nazwę (będzie w nazwie pobieranego pliku)">✎</button>
+          <button class="delete" title="Usuń">✕</button>
+        </div>
+      </div>`;
     const nameEl = li.querySelector<HTMLElement>(".out-name");
     if (nameEl) nameEl.textContent = o.name ?? "";
     li.querySelector<HTMLButtonElement>("button.preview")!.onclick = () => previewOutput(o, mapName);
